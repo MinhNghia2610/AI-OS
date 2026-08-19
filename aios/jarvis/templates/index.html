@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AIOS — J.A.R.V.I.S. Desktop Environment</title>
+  <link rel="stylesheet" href="/static/style.css">
+
+  <!-- Three.js import map for holographic 3D globe -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+    }
+  }
+  </script>
+</head>
+<body>    <!-- Particle network background -->
+  <canvas id="particles-canvas"></canvas>
+  <div class="grid-overlay"></div>
+  <div class="scan-line"></div>
+
+  <!-- Dynamic wallpaper (time-based ambient) -->
+  <canvas id="wallpaper-canvas"></canvas>
+
+  <!-- ===== Three.js Holographic 3D Globe Container ===== -->
+  <div id="hologram-globe"></div>
+
+  <!-- ===== Cinematic Data Stream Overlay ===== -->
+  <canvas id="data-stream-canvas"></canvas>
+
+  <!-- ============ JARVIS FACE HUD ============ -->
+  <div class="jarvis-face" id="jarvis-face">
+    <div class="jarvis-glow" id="jarvis-glow"></div>
+    <div class="jarvis-ring jarvis-ring-1"></div>
+    <div class="jarvis-ring jarvis-ring-2"></div>
+    <div class="jarvis-ring jarvis-ring-3"></div>
+    <div class="jarvis-ring jarvis-ring-4"></div>
+    <div class="jarvis-core" id="jarvis-core">
+      <div class="jarvis-core-dot" id="jarvis-core-dot"></div>
+    </div>
+    <div class="jarvis-label" id="jarvis-label">J.A.R.V.I.S.</div>
+    <div class="jarvis-status" id="jarvis-status">STANDBY</div>
+    <!-- Orbiting data points -->
+    <div class="jarvis-orbit jarvis-orbit-1"></div>
+    <div class="jarvis-orbit jarvis-orbit-2"></div>
+    <div class="jarvis-orbit jarvis-orbit-3"></div>
+  </div>
+
+  <!-- ============ TOP BAR ============ -->
+  <header class="top-bar" id="top-bar">
+    <div class="top-bar-left">
+      <div class="app-logo">
+        <div class="logo-ring">
+          <div class="logo-dot"></div>
+        </div>
+        <span class="logo-label">AIOS</span>
+      </div>
+    </div>
+    <div class="top-bar-center">
+      <!-- Voice Controls -->
+      <div class="voice-controls" id="voice-controls">
+        <button class="voice-btn" id="voice-toggle" title="Toggle JARVIS Voice" onclick="toggleTTS()">
+          <span id="voice-icon">🔊</span>
+        </button>
+        <div class="voice-preset-selector" id="voice-preset-selector">
+          <button class="voice-preset active" data-preset="jarvis" onclick="selectVoicePreset('jarvis')">J.A.R.V.I.S.</button>
+          <button class="voice-preset" data-preset="friday" onclick="selectVoicePreset('friday')">FRIDAY</button>
+          <button class="voice-preset" data-preset="natural" onclick="selectVoicePreset('natural')">Natural</button>
+          <button class="voice-preset" data-preset="enhanced" onclick="selectVoicePreset('enhanced')">Enhanced</button>
+        </div>
+      </div>
+    </div>
+    <div class="top-bar-right">
+      <div class="status-items">
+        <div class="status-item status-agent" id="status-agent" title="Agents active">
+          <span class="status-dot-working"></span>
+          <span id="agent-count">0</span>
+        </div>
+        <div class="status-item status-tasks" id="status-tasks" title="Tasks">
+          <span>📋</span>
+          <span id="task-count">0</span>
+        </div>
+        <div class="status-item status-connection" id="status-connection" title="Connection status">
+          <span id="conn-indicator">●</span>
+        </div>
+      </div>
+      <div class="clock" id="clock">00:00</div>
+    </div>
+  </header>
+
+  <!-- ============ NOTIFICATION TOAST CONTAINER ============ -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- ============ DESKTOP AREA ============ -->
+  <main class="desktop" id="desktop">
+    <!-- Desktop shortcut icons -->
+    <div class="desktop-icons" id="desktop-icons"></div>
+
+    <!-- Floating Windows Container -->
+    <div class="windows-container" id="windows-container"></div>
+
+    <!-- Stark Industries Splash Screen (shown briefly during app launches) -->
+    <div class="stark-splash" id="stark-splash">
+      <div class="stark-splash-content">
+        <div class="stark-splash-arc">
+          <div class="stark-splash-ring stark-splash-ring-1"></div>
+          <div class="stark-splash-ring stark-splash-ring-2"></div>
+          <div class="stark-splash-ring stark-splash-ring-3"></div>
+          <div class="stark-splash-core"></div>
+        </div>
+        <div class="stark-splash-title">STARK INDUSTRIES</div>
+        <div class="stark-splash-tagline">Advanced Integrated Systems</div>
+        <div class="stark-splash-watermark" id="stark-splash-watermark">PROPERTY OF STARK INDUSTRIES</div>
+      </div>
+    </div>
+
+    <!-- Telemetry Gauges -->
+    <div class="telemetry-panel" id="telemetry-panel">
+      <div class="gauge-container" id="gauge-cpu">
+        <svg class="gauge-svg" viewBox="0 0 120 120">
+          <circle class="gauge-bg" cx="60" cy="60" r="48"/>
+          <circle class="gauge-fill" id="gauge-cpu-fill" cx="60" cy="60" r="48"
+            stroke="var(--cyan)" stroke-dasharray="301.6" stroke-dashoffset="0"/>
+          <text class="gauge-label" x="60" y="52" text-anchor="middle">CPU</text>
+          <text class="gauge-value" id="gauge-cpu-value" x="60" y="72" text-anchor="middle">0%</text>
+        </svg>
+      </div>
+      <div class="gauge-container" id="gauge-mem">
+        <svg class="gauge-svg" viewBox="0 0 120 120">
+          <circle class="gauge-bg" cx="60" cy="60" r="48"/>
+          <circle class="gauge-fill" id="gauge-mem-fill" cx="60" cy="60" r="48"
+            stroke="var(--blue)" stroke-dasharray="301.6" stroke-dashoffset="0"/>
+          <text class="gauge-label" x="60" y="52" text-anchor="middle">MEM</text>
+          <text class="gauge-value" id="gauge-mem-value" x="60" y="72" text-anchor="middle">0%</text>
+        </svg>
+      </div>
+      <div class="gauge-container" id="gauge-net">
+        <svg class="gauge-svg" viewBox="0 0 120 120">
+          <circle class="gauge-bg" cx="60" cy="60" r="48"/>
+          <circle class="gauge-fill" id="gauge-net-fill" cx="60" cy="60" r="48"
+            stroke="var(--green)" stroke-dasharray="301.6" stroke-dashoffset="0"/>
+          <text class="gauge-label" x="60" y="52" text-anchor="middle">NET</text>
+          <text class="gauge-value" id="gauge-net-value" x="60" y="72" text-anchor="middle">0%</text>
+        </svg>
+      </div>
+      <div class="gauge-container" id="gauge-dsk">
+        <svg class="gauge-svg" viewBox="0 0 120 120">
+          <circle class="gauge-bg" cx="60" cy="60" r="48"/>
+          <circle class="gauge-fill" id="gauge-dsk-fill" cx="60" cy="60" r="48"
+            stroke="var(--purple)" stroke-dasharray="301.6" stroke-dashoffset="0"/>
+          <text class="gauge-label" x="60" y="52" text-anchor="middle">DSK</text>
+          <text class="gauge-value" id="gauge-dsk-value" x="60" y="72" text-anchor="middle">0%</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Enhanced Welcome / Loading Screen Overlay -->
+    <div class="welcome-overlay" id="welcome-overlay">
+      <div class="welcome-content">
+        <div class="welcome-logo" id="welcome-logo">
+          <div class="logo-ring large" id="welcome-logo-ring">
+            <div class="logo-dot large" id="welcome-logo-dot"></div>
+          </div>
+        </div>
+
+        <!-- Hidden Stark Industries Easter Egg -->
+        <div class="stark-easter-egg" id="stark-easter-egg">
+          <div class="stark-arc-reactor" id="stark-arc-reactor">
+            <div class="stark-ring stark-ring-1"></div>
+            <div class="stark-ring stark-ring-2"></div>
+            <div class="stark-ring stark-ring-3"></div>
+            <div class="stark-ring stark-ring-4"></div>
+            <div class="stark-ring stark-ring-5"></div>
+            <div class="stark-core" id="stark-core">
+              <div class="stark-core-glow"></div>
+            </div>
+            <div class="stark-triangle"></div>
+          </div>
+          <div class="stark-text-line">
+            <span class="stark-text-left" id="stark-text-left">STARK</span>
+            <span class="stark-text-right" id="stark-text-right">INDUSTRIES</span>
+          </div>
+          <div class="stark-tagline" id="stark-tagline">"Proof that Tony Stark has a heart"</div>
+          <div class="stark-hidden-msg" id="stark-hidden-msg">► SYSTEM OVERRIDE: J.A.R.V.I.S. PROTOCOL v1.0 ◄</div>
+        </div>
+
+        <h1 class="welcome-title" id="welcome-title">AIOS</h1>
+        <p class="welcome-subtitle" id="welcome-subtitle">J.A.R.V.I.S. — Just A Rather Very Intelligent System</p>
+
+        <!-- Typewriter prompt container -->
+        <div class="welcome-prompt-container">
+          <span class="welcome-prompt" id="welcome-prompt"></span>
+          <span class="welcome-prompt-cursor" id="welcome-prompt-cursor"></span>
+        </div>
+
+        <!-- Boot progress bar -->
+        <div class="welcome-progress-track">
+          <div class="welcome-progress-fill" id="welcome-progress-fill"></div>
+        </div>
+
+        <!-- Easter egg hint -->
+        <p class="welcome-hint" id="welcome-hint" style="font-size:9px;color:var(--text-dim);opacity:0.4;">[ Click the AIOS logo 5 times for a surprise ]</p>
+
+        <!-- Boot sequence lines (populated by JS) -->
+        <div class="boot-sequences" id="boot-sequences"></div>
+
+        <!-- Connection status -->
+        <div class="welcome-connection-status" id="welcome-connection-status"></div>
+      </div>
+
+      <!-- Skip button -->
+      <button class="welcome-skip-btn" id="welcome-skip-btn">Skip →</button>
+    </div>
+  </main>
+
+  <!-- ============ LEFT EDGE SIDEBAR (Mac-style app dock) ============ -->
+  <div class="left-wheel" id="left-wheel">
+    <!-- Sidebar header with hub -->
+    <div class="sidebar-header" id="sidebar-header">
+      <div class="wheel-hub" id="wheel-hub">
+        <div class="wheel-hub-ring" id="wheel-hub-ring">
+          <div class="wheel-hub-dot"></div>
+        </div>
+      </div>
+      <div>
+        <div class="sidebar-title">AIOS</div>
+        <div class="sidebar-subtitle">J.A.R.V.I.S.</div>
+      </div>
+    </div>
+    <!-- Sidebar body with app list + file explorer (rendered by JS) -->
+    <div class="sidebar-body" id="sidebar-body">
+      <div class="sidebar-section-label">Applications</div>
+      <div class="wheel-items" id="wheel-items"></div>
+
+      <div class="sidebar-section-label" style="margin-top:12px;">File Explorer</div>
+      <div class="sidebar-file-explorer" id="sidebar-file-explorer">
+        <div class="sidebar-fe-header">
+          <span class="sidebar-fe-path" id="sidebar-fe-path">/</span>
+          <button class="sidebar-fe-refresh" id="sidebar-fe-refresh" title="Refresh">⟳</button>
+        </div>
+        <div class="sidebar-fe-items" id="sidebar-fe-items">
+          <div class="sidebar-fe-loading">⟳ Hover to browse…</div>
+        </div>
+      </div>
+    </div>
+    <!-- Start Menu (opens from hub) -->
+    <div class="start-menu" id="start-menu">
+      <div class="start-header">
+        <div class="start-user">AIOS</div>
+        <div class="start-subtitle">J.A.R.V.I.S. Desktop Environment</div>
+      </div>
+      <div class="start-apps">
+        <div class="start-app" data-app="terminal"><span>💻</span> Terminal</div>
+        <div class="start-app" data-app="files"><span>📁</span> File Browser</div>
+        <div class="start-app" data-app="agents"><span>🤖</span> Agent Dashboard</div>
+        <div class="start-app" data-app="monitor"><span>📊</span> System Monitor</div>
+        <div class="start-app" data-app="network"><span>🌐</span> Network</div>
+        <div class="start-app" data-app="security"><span>🛡️</span> Security Scanner</div>
+        <div class="start-app" data-app="research"><span>🔬</span> Research</div>
+        <div class="start-app" data-app="docs"><span>📝</span> Documentation</div>
+      </div>
+      <div class="start-footer">
+        <div class="start-app" data-app="settings"><span>⚙</span> Settings</div>
+        <div class="start-app text-error" id="start-shutdown"><span>⏻</span> Shutdown</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Proactive suggestion chips (appear below topbar) -->
+  <div class="suggestion-bar" id="suggestion-bar">
+    <div class="suggestion-chips" id="suggestion-chips"></div>
+  </div>
+
+  <!-- ============ COMMAND PALETTE (Cmd+K) ============ -->
+  <div class="command-palette-overlay" id="command-palette-overlay">
+    <div class="command-palette" id="command-palette">
+      <div class="palette-header">
+        <span class="palette-icon">🔍</span>
+        <input class="palette-input" id="palette-input" type="text" placeholder="Search commands and apps..." autocomplete="off" spellcheck="false" />
+        <span class="palette-info" id="palette-info">type to filter</span>
+      </div>
+      <div class="palette-results" id="palette-results"></div>
+    </div>
+  </div>
+
+  <!-- ============ QUICK ACTION BUTTONS ============ -->
+  <div class="quick-actions" id="quick-actions">
+    <button class="quick-action-btn" onclick="openPalette()" title="Commands (Cmd+K)">
+      <span>🔍</span>
+      <span class="quick-tooltip">Commands (⌘K)</span>
+    </button>
+    <button class="quick-action-btn" onclick="launchApp('terminal')" title="New Terminal">
+      <span>💻</span>
+      <span class="quick-tooltip">New Terminal</span>
+    </button>
+    <button class="quick-action-btn" onclick="launchApp('research')" title="Research">
+      <span>🔬</span>
+      <span class="quick-tooltip">Research</span>
+    </button>
+    <button class="quick-action-btn" onclick="launchApp('monitor')" title="Monitor">
+      <span>📊</span>
+      <span class="quick-tooltip">Monitor</span>
+    </button>
+    <button class="quick-action-btn" onclick="toggleTTS()" title="Toggle Voice">
+      <span id="quick-voice-icon">🔊</span>
+      <span class="quick-tooltip">Toggle Voice</span>
+    </button>
+  </div>
+
+  <!-- ============ BOTTOM SHEET NAV (Mobile) ============ -->
+  <nav class="bottom-sheet" id="bottom-sheet">
+    <button class="bottom-sheet-item" onclick="launchApp('terminal')"><span>💻</span>Terminal</button>
+    <button class="bottom-sheet-item" onclick="launchApp('files')"><span>📁</span>Files</button>
+    <button class="bottom-sheet-item" onclick="launchApp('agents')"><span>🤖</span>Agents</button>
+    <button class="bottom-sheet-item" onclick="launchApp('monitor')"><span>📊</span>Monitor</button>
+    <button class="bottom-sheet-item" onclick="launchApp('network')"><span>🌐</span>Network</button>
+    <button class="bottom-sheet-item" onclick="launchApp('security')"><span>🛡️</span>Security</button>
+    <button class="bottom-sheet-item" onclick="launchApp('research')"><span>🔬</span>Research</button>
+    <button class="bottom-sheet-item" onclick="launchApp('settings')"><span>⚙</span>Settings</button>
+  </nav>
+
+  <!-- Desktop clock overlay -->
+  <div class="desktop-clock" id="desktop-clock">
+    <div class="desktop-clock-time" id="desktop-clock-time">00:00</div>
+    <div class="desktop-clock-date" id="desktop-clock-date">LOADING...</div>
+  </div>
+
+  <!-- Desktop branding watermark -->
+  <div class="desktop-watermark">AIOS</div>
+
+  <!-- Wallpaper time indicator -->
+  <div class="wallpaper-time" id="wallpaper-time">AIOS · SYSTEM READY</div>
+
+  <!-- ============ TASKBAR (simplified — status only) ============ -->
+  <footer class="taskbar" id="taskbar">
+    <div class="taskbar-right">
+      <div class="taskbar-status">
+        <span id="taskbar-connection" class="online">● Online</span>
+        <span id="taskbar-cpu" title="CPU">🔲 0%</span>
+        <span id="taskbar-mem" title="Memory">🧠 0%</span>
+        <span class="taskbar-jarvis-status" id="taskbar-jarvis">J.A.R.V.I.S. ●</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Three.js holographic globe (ES module) -->
+  <script type="module" src="/static/globe.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
